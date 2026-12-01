@@ -32,11 +32,8 @@ namespace EJ2APIServices.Controllers
         public IActionResult Convert(IFormFile file)
         {
             if (file == null || file.Length == 0)
-            {
-                // testing
+            {                
                 return BadRequest(new { message = "No PDF file was uploaded." });
-
-
             }
 
             // Defence in depth on top of the accept="application/pdf" attribute on the
