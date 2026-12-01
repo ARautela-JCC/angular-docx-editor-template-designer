@@ -57,6 +57,14 @@ namespace EJ2APIServices.Services
         /// <summary>Relation key between Case and Parties.</summary>
         private const string RelationKey = MergeFieldConfig.RelationKey;
 
+        private const string CurrentUserRelationKey = MergeFieldConfig.CurrentUserRelationKey;
+
+        public const string AttorneyRegionName = MergeFieldConfig.AttorneyRegion;
+
+        public const string PartyAttorneyRelationKey = MergeFieldConfig.PartyAttorneyRelationKey;
+
+        public const string CurrentUserRegionName = MergeFieldConfig.ParentRegion;
+
         /// <summary>
         /// Converts the SFDT template serialized by the Angular Document Editor into a
         /// DocIO WordDocument with materialized merge fields.
@@ -279,8 +287,10 @@ namespace EJ2APIServices.Services
             // field is treated as missing and the user is prompted.
             var caseFields = MergeFieldConfig.DataFields(CaseRegionName);
             var partyFields = MergeFieldConfig.DataFields(PartiesRegionName);
-
+            var partyAttorneyFields = MergeFieldConfig.DataFields(AttorneyRegionName);
+            var currentUserFields = MergeFieldConfig.DataFields(CurrentUserRegionName);
             var ds = new DataSet();
+            
 
             var caseTable = new DataTable(CaseRegionName);
             caseTable.Columns.Add(RelationKey);
@@ -289,15 +299,33 @@ namespace EJ2APIServices.Services
 
             var partyTable = new DataTable(PartiesRegionName);
             partyTable.Columns.Add(RelationKey);
+            partyTable.Columns.Add(PartyAttorneyRelationKey);
             foreach (var f in partyFields) { partyTable.Columns.Add(f); }
             ds.Tables.Add(partyTable);
+
+
+            var partyAttorneyTable = new DataTable(AttorneyRegionName);
+            partyAttorneyTable.Columns.Add(PartyAttorneyRelationKey);
+            foreach (var f in partyAttorneyFields) { partyAttorneyTable.Columns.Add(f); }
+            ds.Tables.Add(partyAttorneyTable);
+
+
+            var currentUserTable = new DataTable(CurrentUserRegionName);
+            currentUserTable.Columns.Add(CurrentUserRelationKey);
+            foreach (var f in currentUserFields) { currentUserTable.Columns.Add(f); }
+            ds.Tables.Add(currentUserTable);
 
             foreach (var c in cases)
             {
                 caseTable.Rows.Add(RowValues(c.CaseId.ToString(), c, caseFields));
+                currentUserTable.Rows.Add(RowValues(c.CaseId.ToString(), c.CurrentUser, currentUserFields));
                 foreach (var p in c.Parties ?? Enumerable.Empty<PartyData>())
                 {
                     partyTable.Rows.Add(RowValues(c.CaseId.ToString(), p, partyFields));
+                    foreach (var a in p.PartyAttorneys ?? Enumerable.Empty<PartyAttorneyData>())
+                    {
+                        partyAttorneyTable.Rows.Add(RowValues(p.PartyId.ToString(), a, partyAttorneyFields));
+                    }
                 }
             }
             return ds;

@@ -8,9 +8,11 @@ namespace EJ2APIServices.Models
     /// </summary>
     public class PartyData
     {
+        public int PartyId { get; set; }
         public string FirstName { get; set; }
         public string LastName { get; set; }
         public string Address { get; set; }
+        public List<PartyAttorneyData> PartyAttorneys { get; set; }
     }
 
     /// <summary>
@@ -33,6 +35,23 @@ namespace EJ2APIServices.Models
         public string CaseNumber { get; set; }
         public string CaseCaption { get; set; }
         public List<PartyData> Parties { get; set; }
+        public CurrentUserData CurrentUser { get; set; }
+    }
+
+
+    public class CurrentUserData
+    {
+        public string FirstName { get; set; }
+        public string LastName { get; set; }
+        public string Email { get; set; }
+    }
+
+    public class  PartyAttorneyData
+    {
+        public int PartyAttorneyId { get; set; }
+        public string FirstName { get; set; }
+        public string LastName { get; set; }
+        public string Address { get; set; }
     }
 
     /// <summary>

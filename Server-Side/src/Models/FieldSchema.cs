@@ -99,7 +99,10 @@ namespace EJ2APIServices.Models
 
         /// <summary>Column that relates child rows to their parent row (not a merge field).</summary>
         public const string RelationKey = "CaseId";
-
+        public const string CurrentUserRelationKey = "CurrentUserId";
+        public const string AttorneyRegion = "Attorneys";
+        public const string PartyAttorneyRelationKey = "PartyId";
+        public const string CurrentUserRegionName = "CurrentUser";
         public const string YesText = "Yes";
         public const string NoText = "No";
 
@@ -132,30 +135,42 @@ namespace EJ2APIServices.Models
                 [ParentRegion] = new Dictionary<string, FieldSchemaEntry>
                 {
                     // ---- filled from the case data (properties on CaseData) ----
-                    ["CaseNumber"]          = new FieldSchemaEntry { Type = FieldTypes.String,  Label = "Case Number", FromData = true },
-                    ["CaseCaption"]         = new FieldSchemaEntry { Type = FieldTypes.String,  Label = "Case Caption", FromData = true },
+                    ["CaseNumber"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Case Number", FromData = true },
+                    ["CaseCaption"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Case Caption", FromData = true },
                     // ---- not in the data: the user is prompted when a template uses them ----
                     // Date    -> date picker, the chosen date is sent as a plain string
                     // Number  -> numeric box; NoticeDays accepts whole numbers, minimum 0
                     // Boolean -> checkbox; merged into the document as "Yes" / "No"
-                    ["NoticeDate"]          = new FieldSchemaEntry { Type = FieldTypes.Date,    Label = "Notice Date" },
-                    ["HearingDate"]         = new FieldSchemaEntry { Type = FieldTypes.Date,    Label = "Hearing Date" },
-                    ["JudgeName"]           = new FieldSchemaEntry { Type = FieldTypes.String,  Label = "Presiding Judge" },
-                    ["CourtroomNumber"]     = new FieldSchemaEntry { Type = FieldTypes.String,  Label = "Courtroom Number" },
-                    ["NoticeDays"]          = new FieldSchemaEntry { Type = FieldTypes.Number,  Label = "Notice Days", Integer = true, Min = 0 },
-                    ["HearingInPerson"]     = new FieldSchemaEntry { Type = FieldTypes.Boolean, Label = "Hearing Held In Person" },
-                    ["PhotoIdRequired"]     = new FieldSchemaEntry { Type = FieldTypes.Boolean, Label = "Photo ID Required" },
+                    ["NoticeDate"] = new FieldSchemaEntry { Type = FieldTypes.Date, Label = "Notice Date" },
+                    ["HearingDate"] = new FieldSchemaEntry { Type = FieldTypes.Date, Label = "Hearing Date" },
+                    ["JudgeName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Presiding Judge" },
+                    ["CourtroomNumber"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Courtroom Number" },
+                    ["NoticeDays"] = new FieldSchemaEntry { Type = FieldTypes.Number, Label = "Notice Days", Integer = true, Min = 0 },
+                    ["HearingInPerson"] = new FieldSchemaEntry { Type = FieldTypes.Boolean, Label = "Hearing Held In Person" },
+                    ["PhotoIdRequired"] = new FieldSchemaEntry { Type = FieldTypes.Boolean, Label = "Photo ID Required" },
                     ["InterpreterRequired"] = new FieldSchemaEntry { Type = FieldTypes.Boolean, Label = "Interpreter Requested" }
                 },
                 // Fields inside the child region repeat once per party (PartyData properties).
                 [ChildRegion] = new Dictionary<string, FieldSchemaEntry>
                 {
-                    ["FirstName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "First Name",      FromData = true },
-                    ["LastName"]  = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Last Name",       FromData = true },
-                    ["Address"]   = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Mailing Address", FromData = true }
+                    ["FirstName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "First Name", FromData = true },
+                    ["LastName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Last Name", FromData = true },
+                    ["Address"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Mailing Address", FromData = true }
+                },
+                [AttorneyRegion] = new Dictionary<string, FieldSchemaEntry>
+                {
+                    ["FirstName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "First Name", FromData = true },
+                    ["LastName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Last Name", FromData = true },
+                    ["Address"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Mailing Address", FromData = true }
+                },
+                [CurrentUserRegionName] = new Dictionary<string, FieldSchemaEntry>
+                {
+                    ["FirstName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "First Name", FromData = true },
+                    ["LastName"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Last Name", FromData = true },
+                    ["Email"] = new FieldSchemaEntry { Type = FieldTypes.String, Label = "Email Address", FromData = true }
                 }
             };
-        }
+            }
 
         /// <summary>Looks a field up by name across all regions; null when it is not in the schema.</summary>
         public static FieldSchemaEntry Find(string fieldName)
