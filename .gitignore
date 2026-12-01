@@ -1,0 +1,9 @@
+﻿################################################################################
+# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+
+/.idea
+/.vs/CopilotSnapshots/1A80DE5423DD4F418F7940091E07F484
+/Client-Side/node_modules
+/Client-Side/.angular/cache/21.2.30/documenteditor-app
+*.user
