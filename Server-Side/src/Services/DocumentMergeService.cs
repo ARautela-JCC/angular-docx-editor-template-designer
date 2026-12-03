@@ -572,12 +572,12 @@ namespace EJ2APIServices.Services
 
             // The standalone CurrentUser pass and the Case/Parties pass run one after the
             // other. Each handler only handles the groups of the pass that is running.
-            bool standalonePass = false;
+            bool mergeInCurrentUser = false;
 
             doc.MailMerge.BeforeClearField += (sender, args) =>
             {
                 string groupName = args.GroupName ?? "";
-                if (IsCurrentUserGroup(groupName) != standalonePass)
+                if (IsCurrentUserGroup(groupName) != mergeInCurrentUser)
                 {
                     args.ClearField = false;
                     return;
@@ -639,7 +639,7 @@ namespace EJ2APIServices.Services
 
             doc.MailMerge.BeforeClearGroupField += (sender, args) =>
             {
-                if (IsCurrentUserGroup(args.GroupName) != standalonePass)
+                if (IsCurrentUserGroup(args.GroupName) != mergeInCurrentUser)
                 {
                     return;
                 }
@@ -656,9 +656,9 @@ namespace EJ2APIServices.Services
             // so the Case/Parties pass below never sees it.
             if (hasCurrentUserRegion)
             {
-                standalonePass = true;
+                mergeInCurrentUser = true;
                 doc.MailMerge.ExecuteGroup(BuildCurrentUserTable(cases));
-                standalonePass = false;
+                mergeInCurrentUser = false;
             }
 
             if (hasCaseRegion && hasPartiesRegion)

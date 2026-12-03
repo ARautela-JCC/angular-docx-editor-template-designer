@@ -73,15 +73,15 @@ bool hasCurrentUserRegion = detectedGroups.Any(IsCurrentUserGroup);
 // ...
 if (hasCurrentUserRegion)
 {
-    standalonePass = true;
+    mergeInCurrentUser = true;
     doc.MailMerge.ExecuteGroup(BuildCurrentUserTable(cases));
-    standalonePass = false;
+    mergeInCurrentUser = false;
 }
 ```
 
 Why the extra code is needed:
 
-- `standalonePass` tells the handlers which pass is running. Each handler skips groups that belong to the other pass. Without this, the Case/Parties pass would clear the standalone region, and the standalone pass would clear the Case region.
+- `mergeInCurrentUser` tells the handlers which pass is running. Each handler skips groups that belong to the other pass. Without this, the Case/Parties pass would clear the standalone region, and the standalone pass would clear the Case region.
 - The standalone pass runs first. Once its region is merged, it is gone from the document, so the Case/Parties pass never sees it.
 
 To add another standalone region, copy this pattern: a constant, a schema entry, a builder, a `Has…` check, and one more `if` block that runs first. Make `IsCurrentUserGroup` check your region name too, or add a second check in the handlers.
@@ -108,5 +108,5 @@ Fields inside the region appear in the Merge Fields panel automatically, because
 ## Common mistakes
 
 - Using the same table name for two regions. Each `DataTable` name must be unique in the `DataSet`.
-- Forgetting the `standalonePass` guard. The Case/Parties pass then clears the region before it is merged.
+- Forgetting the `mergeInCurrentUser` guard. The Case/Parties pass then clears the region before it is merged.
 - A field name in the template that does not match a schema key. The value is then missing and the user is prompted.
