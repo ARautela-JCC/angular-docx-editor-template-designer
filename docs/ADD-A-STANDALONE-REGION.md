@@ -109,4 +109,3 @@ Fields inside the region appear in the Merge Fields panel automatically, because
 
 - Using the same table name for two regions. Each `DataTable` name must be unique in the `DataSet`.
 - Forgetting the `mergeInCurrentUser` guard. The Case/Parties pass then clears the region before it is merged.
-- A field name in the template that does not match a schema key. The value is then missing and the user is prompted.
