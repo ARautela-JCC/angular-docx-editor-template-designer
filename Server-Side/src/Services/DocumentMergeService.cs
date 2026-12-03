@@ -260,6 +260,12 @@ namespace EJ2APIServices.Services
             signer.AppendField("CurrentFirstName", FieldType.FieldMergeField);
             signer.AppendText(" ");
             signer.AppendField("CurrentLastName", FieldType.FieldMergeField);
+            section.AddParagraph().AppendField($"BeginGroup:{DatesRegionName}", FieldType.FieldMergeField);
+            var datesRegion = section.AddParagraph();
+            datesRegion.AppendField("Today", FieldType.FieldMergeField);
+            datesRegion.AppendText(" ");
+            datesRegion.AppendField("Day5", FieldType.FieldMergeField);
+            section.AddParagraph().AppendField($"EndGroup:{DatesRegionName}", FieldType.FieldMergeField);
             section.AddParagraph().AppendField("CurrentEmail", FieldType.FieldMergeField);
             section.AddParagraph().AppendField($"EndGroup:{CurrentUserRegionName}", FieldType.FieldMergeField);
             return doc;
