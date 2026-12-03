@@ -130,6 +130,10 @@ While a preview is showing, the banner button **Open Template** does the same as
 
 To change a field's type, edit its entry in `MergeFieldConfig`. The dialog follows automatically.
 
+## Extending the Merge Fields
+
+To add a region that is not related to the Case and Parties data (for example `CurrentUser`), see [docs/ADD-A-STANDALONE-REGION.md](docs/ADD-A-STANDALONE-REGION.md).
+
 ## APIs Used
 
 | Endpoint | Method | Purpose |

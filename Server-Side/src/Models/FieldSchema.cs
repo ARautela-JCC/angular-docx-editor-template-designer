@@ -99,7 +99,6 @@ namespace EJ2APIServices.Models
 
         /// <summary>Column that relates child rows to their parent row (not a merge field).</summary>
         public const string RelationKey = "CaseId";
-        public const string CurrentUserRelationKey = "CurrentUserId";
         public const string AttorneyRegion = "Attorneys";
         public const string PartyAttorneyRelationKey = "PartyId";
         public const string CurrentUserRegionName = "CurrentUser";

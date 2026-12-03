@@ -57,13 +57,12 @@ namespace EJ2APIServices.Services
         /// <summary>Relation key between Case and Parties.</summary>
         private const string RelationKey = MergeFieldConfig.RelationKey;
 
-        private const string CurrentUserRelationKey = MergeFieldConfig.CurrentUserRelationKey;
-
         public const string AttorneyRegionName = MergeFieldConfig.AttorneyRegion;
 
         public const string PartyAttorneyRelationKey = MergeFieldConfig.PartyAttorneyRelationKey;
 
-        public const string CurrentUserRegionName = MergeFieldConfig.ParentRegion;
+        /// <summary>Standalone region (no relation to Case or Parties), merged in its own pass.</summary>
+        public const string CurrentUserRegionName = MergeFieldConfig.CurrentUserRegionName;
 
         /// <summary>
         /// Converts the SFDT template serialized by the Angular Document Editor into a
@@ -252,6 +251,15 @@ namespace EJ2APIServices.Services
             // ---- Signature block ----
             section.AddParagraph().AppendText("Respectfully Submitted,");
             section.AddParagraph().AppendText("Court Administration");
+
+            // ---- Standalone region: the signed-in user (no relation to Case or Parties) ----
+            section.AddParagraph().AppendField($"BeginGroup:{CurrentUserRegionName}", FieldType.FieldMergeField);
+            var signer = section.AddParagraph();
+            signer.AppendField("FirstName", FieldType.FieldMergeField);
+            signer.AppendText(" ");
+            signer.AppendField("LastName", FieldType.FieldMergeField);
+            section.AddParagraph().AppendField("Email", FieldType.FieldMergeField);
+            section.AddParagraph().AppendField($"EndGroup:{CurrentUserRegionName}", FieldType.FieldMergeField);
             return doc;
         }
 
@@ -288,9 +296,7 @@ namespace EJ2APIServices.Services
             var caseFields = MergeFieldConfig.DataFields(CaseRegionName);
             var partyFields = MergeFieldConfig.DataFields(PartiesRegionName);
             var partyAttorneyFields = MergeFieldConfig.DataFields(AttorneyRegionName);
-            var currentUserFields = MergeFieldConfig.DataFields(CurrentUserRegionName);
             var ds = new DataSet();
-            
 
             var caseTable = new DataTable(CaseRegionName);
             caseTable.Columns.Add(RelationKey);
@@ -310,15 +316,9 @@ namespace EJ2APIServices.Services
             ds.Tables.Add(partyAttorneyTable);
 
 
-            var currentUserTable = new DataTable(CurrentUserRegionName);
-            currentUserTable.Columns.Add(CurrentUserRelationKey);
-            foreach (var f in currentUserFields) { currentUserTable.Columns.Add(f); }
-            ds.Tables.Add(currentUserTable);
-
             foreach (var c in cases)
             {
                 caseTable.Rows.Add(RowValues(c.CaseId.ToString(), c, caseFields));
-                currentUserTable.Rows.Add(RowValues(c.CaseId.ToString(), c.CurrentUser, currentUserFields));
                 foreach (var p in c.Parties ?? Enumerable.Empty<PartyData>())
                 {
                     partyTable.Rows.Add(RowValues(c.CaseId.ToString(), p, partyFields));
@@ -361,6 +361,24 @@ namespace EJ2APIServices.Services
                 new DictionaryEntry(CaseRegionName, ""),
                 new DictionaryEntry(PartiesRegionName, $"{RelationKey} = %{CaseRegionName}.{RelationKey}%")
             };
+        }
+
+        private static bool IsCurrentUserGroup(string groupName)
+        {
+            return string.Equals(groupName, CurrentUserRegionName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// A standalone region (no relation key): one row with the current user, merged
+        /// with its own ExecuteGroup call. Uses the first selected case's user.
+        /// </summary>
+        public static DataTable BuildCurrentUserTable(List<CaseData> cases)
+        {
+            var fields = MergeFieldConfig.DataFields(CurrentUserRegionName);
+            var dt = new DataTable(CurrentUserRegionName);
+            foreach (var f in fields) { dt.Columns.Add(f); }
+            dt.Rows.Add(RowValues(null, cases.FirstOrDefault()?.CurrentUser, fields));
+            return dt;
         }
 
         /// <summary>
@@ -506,6 +524,7 @@ namespace EJ2APIServices.Services
                 string.Equals(g, CaseRegionName, StringComparison.OrdinalIgnoreCase));
             bool hasPartiesRegion = detectedGroups.Any(g =>
                 string.Equals(g, PartiesRegionName, StringComparison.OrdinalIgnoreCase));
+            bool hasCurrentUserRegion = detectedGroups.Any(IsCurrentUserGroup);
             Console.WriteLine($"[merge][{label}] detected groups: [{string.Join(", ", detectedGroups)}]");
             Console.WriteLine($"[merge][{label}] detected fields: [{string.Join(", ", detectedFields)}]");
             Console.WriteLine($"[merge][{label}] strategy: {(hasCaseRegion && hasPartiesRegion ? "nested (ExecuteNestedGroup)" : "standard (ExecuteGroup)")}");
@@ -551,9 +570,19 @@ namespace EJ2APIServices.Services
                 }
             };
 
+            // The standalone CurrentUser pass and the Case/Parties pass run one after the
+            // other. Each handler only handles the groups of the pass that is running.
+            bool mergeInCurrentUser = false;
+
             doc.MailMerge.BeforeClearField += (sender, args) =>
             {
                 string groupName = args.GroupName ?? "";
+                if (IsCurrentUserGroup(groupName) != mergeInCurrentUser)
+                {
+                    args.ClearField = false;
+                    return;
+                }
+
                 int rowIndex = args.RowIndex < 0 ? 0 : args.RowIndex + 1;
 
                 // Normalize field tagging so the prompt round-trip is consistent across
@@ -610,6 +639,11 @@ namespace EJ2APIServices.Services
 
             doc.MailMerge.BeforeClearGroupField += (sender, args) =>
             {
+                if (IsCurrentUserGroup(args.GroupName) != mergeInCurrentUser)
+                {
+                    return;
+                }
+
                 if (!args.HasMappedGroupInDataSource)
                 {
                     // e.g. a case without parties: remove the empty region
@@ -618,6 +652,15 @@ namespace EJ2APIServices.Services
             };
 
             // ---- The actual merge: strategy chosen from the detected regions ----
+            // Standalone region first: once it is merged it is gone from the document,
+            // so the Case/Parties pass below never sees it.
+            if (hasCurrentUserRegion)
+            {
+                mergeInCurrentUser = true;
+                doc.MailMerge.ExecuteGroup(BuildCurrentUserTable(cases));
+                mergeInCurrentUser = false;
+            }
+
             if (hasCaseRegion && hasPartiesRegion)
             {
                 doc.MailMerge.ExecuteNestedGroup(BuildNestedDataSet(cases), BuildNestedCommands());
