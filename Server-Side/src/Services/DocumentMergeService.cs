@@ -251,6 +251,15 @@ namespace EJ2APIServices.Services
             // ---- Signature block ----
             section.AddParagraph().AppendText("Respectfully Submitted,");
             section.AddParagraph().AppendText("Court Administration");
+
+            // ---- Standalone region: the signed-in user (no relation to Case or Parties) ----
+            section.AddParagraph().AppendField($"BeginGroup:{CurrentUserRegionName}", FieldType.FieldMergeField);
+            var signer = section.AddParagraph();
+            signer.AppendField("FirstName", FieldType.FieldMergeField);
+            signer.AppendText(" ");
+            signer.AppendField("LastName", FieldType.FieldMergeField);
+            section.AddParagraph().AppendField("Email", FieldType.FieldMergeField);
+            section.AddParagraph().AppendField($"EndGroup:{CurrentUserRegionName}", FieldType.FieldMergeField);
             return doc;
         }
 
