@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Syncfusion.DocIO;
@@ -28,6 +29,17 @@ namespace EJ2APIServices.Services
     {
         private static readonly XNamespace XslNs = "http://www.w3.org/1999/XSL/Transform";
 
+        // XSL instructions as they appear literally in an RTF-based stylesheet, including the
+        // surrounding </xsl:text> ... <xsl:text> wrapper and CDATA markers.
+        private static readonly Regex RtfInstructionRegex = new(
+            @"(?:</xsl:text>)?<!\[CDATA\[(?:" +
+            @"<xsl:for-each\s+select\s*=\s*""(?<fe>[^""]*)""\s*>\]\]>" +
+            @"|(?<feEnd></xsl:for-each\s*>\]\]>)" +
+            @"|<xsl:value-of\s+select\s*=\s*""(?<vo>[^""]*)""\s*/?>\]\]>" +
+            @"|<prompt\s+select\s*=\s*""(?<pr>[^""]*)""\s*>\]\]><xsl:text>[^<]*</xsl:text><!\[CDATA\[</prompt>\]\]>" +
+            @")(?:<xsl:text>)?",
+            RegexOptions.Compiled);
+
         /// <summary>
         /// Builds a WordDocument from the XSL stylesheet at <paramref name="xslFilePath"/>.
         /// The CALLER owns the returned document and must Close() it.
@@ -35,6 +47,11 @@ namespace EJ2APIServices.Services
         public WordDocument ConvertToWordDocument(string xslFilePath)
         {
             string xslContent = File.ReadAllText(xslFilePath);
+            if (IsRtfXsl(xslContent))
+            {
+                return ConvertRtfXslToWordDocument(xslContent);
+            }
+
             XDocument xDoc = XDocument.Parse(xslContent);
 
             WordDocument document = new WordDocument();
@@ -60,6 +77,130 @@ namespace EJ2APIServices.Services
             }
 
             return document;
+        }
+
+        private static bool IsRtfXsl(string xslContent) => xslContent.Contains("{\\rtf", StringComparison.Ordinal);
+
+        /// <summary>
+        /// Loads the RTF embedded in the stylesheet with DocIO, then replaces the XSL
+        /// instructions left as literal text with BeginGroup/EndGroup/value-of merge fields
+        /// and prompt content controls.
+        /// </summary>
+        private WordDocument ConvertRtfXslToWordDocument(string xslContent)
+        {
+            int start = xslContent.IndexOf("{\\rtf", StringComparison.Ordinal);
+            int end = xslContent.LastIndexOf("</xsl:text>", StringComparison.Ordinal);
+            string rtf = end > start ? xslContent[start..end] : xslContent[start..];
+
+            using var rtfStream = new MemoryStream(Encoding.ASCII.GetBytes(EncodeNonAscii(rtf)));
+            WordDocument document = new WordDocument(rtfStream, FormatType.Rtf);
+            ReplaceRtfInstructions(document);
+            return document;
+        }
+
+        private void ReplaceRtfInstructions(WordDocument document)
+        {
+            var groups = new Stack<string>();
+            int promptCount = 0;
+
+            // Always take the first remaining instruction, so they are handled in document order.
+            while (true)
+            {
+                TextSelection? selection = document.Find(RtfInstructionRegex);
+                if (selection == null) break;
+
+                WTextRange range = selection.GetAsOneRange();
+                Match m = RtfInstructionRegex.Match(range.Text);
+                if (!m.Success) break;
+
+                var paragraph = range.OwnerParagraph;
+                int index = paragraph.ChildEntities.IndexOf(range);
+
+                ParagraphItem newItem;
+                if (m.Groups["pr"].Success)
+                {
+                    string prompt = m.Groups["pr"].Value;
+                    var control = new InlineContentControl(document, ContentControlType.Text);
+                    control.ContentControlProperties.Title = prompt;
+                    control.ContentControlProperties.Tag = $"prompt_{++promptCount}";
+                    var text = new WTextRange(document) { Text = prompt };
+                    CopyCharacterFormat(range.CharacterFormat, text.CharacterFormat);
+                    control.ParagraphItems.Add(text);
+                    newItem = control;
+                }
+                else
+                {
+                    string fieldName;
+                    if (m.Groups["fe"].Success)
+                    {
+                        string group = FieldNameFrom(m.Groups["fe"].Value, "Group");
+                        groups.Push(group);
+                        fieldName = $"BeginGroup:{group}";
+                    }
+                    else if (m.Groups["feEnd"].Success)
+                    {
+                        fieldName = $"EndGroup:{(groups.Count > 0 ? groups.Pop() : "Group")}";
+                    }
+                    else
+                    {
+                        fieldName = FieldNameFrom(m.Groups["vo"].Value, "Field");
+                    }
+
+                    var field = new WMergeField(document) { FieldName = fieldName, FieldCode = "MERGEFIELD " + fieldName };
+                    CopyCharacterFormat(range.CharacterFormat, field.CharacterFormat);
+                    newItem = field;
+                }
+
+                // Keep any text around the instruction in the same paragraph.
+                string before = range.Text[..m.Index];
+                string after = range.Text[(m.Index + m.Length)..];
+                if (before.Length == 0)
+                {
+                    paragraph.ChildEntities.RemoveAt(index);
+                }
+                else
+                {
+                    range.Text = before;
+                    index++;
+                }
+                paragraph.ChildEntities.Insert(index, newItem);
+                if (after.Length > 0)
+                {
+                    var tail = new WTextRange(document) { Text = after };
+                    CopyCharacterFormat(range.CharacterFormat, tail.CharacterFormat);
+                    paragraph.ChildEntities.Insert(index + 1, tail);
+                }
+            }
+        }
+
+        private static string FieldNameFrom(string? select, string fallback)
+        {
+            if (string.IsNullOrWhiteSpace(select)) return fallback;
+            string path = Regex.Replace(select, @"\[[^\]]*\]", string.Empty);
+            string last = path.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? fallback;
+            last = Regex.Replace(last, @"[^A-Za-z0-9_]", "_").Trim('_');
+            return last.Length == 0 ? fallback : last;
+        }
+
+        private static string EncodeNonAscii(string rtf)
+        {
+            var sb = new StringBuilder(rtf.Length);
+            foreach (char c in rtf)
+            {
+                if (c < 128) sb.Append(c);
+                else sb.Append("\\u").Append((short)c).Append('?');
+            }
+            return sb.ToString();
+        }
+
+        private static void CopyCharacterFormat(WCharacterFormat src, WCharacterFormat dst)
+        {
+            dst.FontName = src.FontName;
+            dst.FontSize = src.FontSize;
+            dst.Bold = src.Bold;
+            dst.Italic = src.Italic;
+            dst.UnderlineStyle = src.UnderlineStyle;
+            dst.TextColor = src.TextColor;
         }
 
         private void ProcessNodes(IEnumerable<XNode> nodes, IWSection section, IWTable? currentTable)
